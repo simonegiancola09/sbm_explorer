@@ -15,7 +15,7 @@ D = 10000.0          # Macroscopic boundary
 RES = 1000           # Grid resolution
 ALPHA_MAX = 5.0     # Upper bound for alpha plane
 
-SAVE_DIR = "./gfx/custom_slices/"
+SAVE_DIR = "./GFX"
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 # Define 9 unique hex colors (Index 8 is for the '?' region)

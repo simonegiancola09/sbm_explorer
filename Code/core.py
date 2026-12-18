@@ -42,13 +42,13 @@ else:
     })
 D = 10000.0
 ALPHA_MAX = 5.0
-SAVE_DIR = "./gfx/custom_slices/"
+SAVE_DIR = "./gfx"
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 # Centralized Axes Labels
 L_ALPHA = r'$\alpha = \left(\log_n\frac{1}{\overline{q}}\right)^{-1}$'
 L_GAMMA = r'$\gamma = \log_n K_0$'
-L_OMEGA = r'$\omega = \log_n \frac{K_1 - K_0}{K_0}$'
+L_OMEGA = r'$\omega = \log_n \frac{K_0}{K_1 - K_0}$'
 
 # ==========================================
 # 2. PLOT TITLES

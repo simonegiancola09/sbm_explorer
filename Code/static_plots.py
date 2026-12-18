@@ -1,7 +1,7 @@
 import os
 import numpy as np
 import matplotlib.pyplot as plt
-from Code.core import (
+from core import (
     D, RES, DPI, ALPHA_MAX, SAVE_DIR, phase_cmap, phase_patches,
     calculate_simplified_phases, extract_and_mask_phase, style_math_axes,
     L_ALPHA, L_GAMMA, L_OMEGA,
