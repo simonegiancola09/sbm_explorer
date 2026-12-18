@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Symmetric SBM Explorer</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 12px;
+    background: #ffffff;
+    color: #1e293b;
+    font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+    line-height: 1.35;
+  }
+  body.dark {
+    background: #1c1c1d;
+    color: #e2e8f0;
+  }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  .metrics {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    justify-content: center;
+  }
+  body.dark .metrics {
+    background: #262729;
+    border-color: #3f4248;
+  }
+  .warn {
+    display: none;
+    margin-top: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    text-align: center;
+  }
+  body.dark .warn {
+    background: #3b1717;
+    color: #fca5a5;
+    border-color: #7f1d1d;
+  }
+  .warn.show { display: block; }
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.68fr;
+    gap: 14px;
+    margin-top: 12px;
+    align-items: center;
+  }
+  @media (max-width: 680px) {
+    .panels { grid-template-columns: 1fr 1fr; }
+    .card-zoom { grid-column: 1 / -1; max-width: 240px; margin: 0 auto; width: 100%; }
+  }
+  .card { text-align: center; }
+  .card-title {
+    font-size: 13.5px;
+    margin-bottom: 6px;
+  }
+  canvas {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    display: block;
+    margin: 0 auto;
+    border: 1px solid #94a3b8;
+    background: #ffffff;
+    image-rendering: pixelated;
+    cursor: crosshair;
+  }
+  .card-zoom canvas { border-color: #334155; }
+  body.dark canvas {
+    background: #111318;
+    border-color: #475569;
+  }
+  body.dark .card-zoom canvas { border-color: #cbd5e1; }
+  .hover-info {
+    margin-top: 4px;
+    min-height: 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #64748b;
+  }
+  body.dark .hover-info { color: #94a3b8; }
+  .controls {
+    margin-top: 12px;
+    padding: 14px 14px 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: 1.8fr 1fr;
+    gap: 12px 20px;
+    align-items: center;
+  }
+  @media (max-width: 640px) {
+    .controls { grid-template-columns: 1fr; }
+  }
+  body.dark .controls {
+    background: #262729;
+    border-color: #3f4248;
+  }
+  .slider-row {
+    display: grid;
+    grid-template-columns: 135px 1fr 48px;
+    gap: 10px;
+    align-items: center;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+  }
+  .slider-row:last-child { margin-bottom: 0; }
+  .beta-row { margin-top: 18px; }
+  .track-wrap {
+    position: relative;
+    width: 100%;
+    height: 18px;
+    display: flex;
+    align-items: center;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    margin: 0;
+    border-radius: 2px;
+    background: #cbd5e1;
+    outline: none;
+    cursor: pointer;
+  }
+  body.dark input[type="range"] { background: #4b5563; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #0072b2;
+    border: 1px solid #ffffff;
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #0072b2;
+    border: 1px solid #ffffff;
+    cursor: pointer;
+  }
+  body.dark input[type="range"]::-webkit-slider-thumb,
+  body.dark input[type="range"]::-moz-range-thumb {
+    background: #56b4e9;
+    border-color: #1c1c1d;
+  }
+  .ks-marker {
+    position: absolute;
+    top: -15px;
+    bottom: 0;
+    left: 50%;
+    width: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .ks-tag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(-50%);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #dc2626;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ks-line {
+    position: absolute;
+    top: 13px;
+    bottom: -1px;
+    left: -1px;
+    width: 2px;
+    background: #dc2626;
+    border-radius: 1px;
+  }
+  .val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    text-align: right;
+  }
+  .side-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+  }
+  label.inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .btn-row { display: flex; gap: 8px; }
+  button {
+    flex: 1;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-family: inherit;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #1e293b;
+    cursor: pointer;
+  }
+  button:hover { border-color: #0072b2; }
+  body.dark button {
+    background: #1c1c1d;
+    color: #e2e8f0;
+    border-color: #4b5563;
+  }
+  body.dark button:hover { border-color: #56b4e9; }
+  .clip-note {
+    margin-top: 10px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: 12px;
+    text-align: center;
+  }
+  body.dark .clip-note {
+    background: #262729;
+    border-color: #3f4248;
+    color: #cbd5e1;
+  }
+</style>
+</head>
+<body>
+<div id="wrap" class="wrap">
+  <div id="metrics" class="metrics"></div>
+  <div id="warn" class="warn"></div>
+
+  <div class="panels">
+    <div class="card card-main">
+      <div class="card-title">Typical</div>
+      <canvas id="cv-typ"></canvas>
+      <div id="hover-typ" class="hover-info">Hover to inspect</div>
+    </div>
+    <div class="card card-main">
+      <div class="card-title">Sorted</div>
+      <canvas id="cv-srt"></canvas>
+      <div id="hover-srt" class="hover-info">Hover to inspect</div>
+    </div>
+    <div class="card card-zoom">
+      <div id="title-zoom" class="card-title">Zoom (2 comm.)</div>
+      <canvas id="cv-zoom"></canvas>
+      <div id="hover-zoom" class="hover-info">Hover to inspect</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <div class="slider-row">
+        <label for="sl-n"><em>n</em></label>
+        <div class="track-wrap">
+          <input id="sl-n" type="range" min="50" max="1000" step="25" value="500" />
+        </div>
+        <span id="val-n" class="val">500</span>
+      </div>
+      <div class="slider-row">
+        <label for="sl-gamma"><em>&gamma;</em> (<em>K = n<sup>&gamma;</sup></em>)</label>
+        <div class="track-wrap">
+          <input id="sl-gamma" type="range" min="0" max="0.99" step="0.01" value="0.50" />
+        </div>
+        <span id="val-gamma" class="val">0.50</span>
+      </div>
+      <div class="slider-row">
+        <label for="sl-alpha"><em>&alpha;</em> (<em>q = n<sup>&minus;1/&alpha;</sup></em>)</label>
+        <div class="track-wrap">
+          <input id="sl-alpha" type="range" min="0.25" max="10.00" step="0.05" value="2.00" />
+        </div>
+        <span id="val-alpha" class="val">2.00</span>
+      </div>
+      <div class="slider-row beta-row">
+        <label for="sl-beta"><em>&beta;</em> (<em>&lambda; = n<sup>&minus;&beta;</sup></em>)</label>
+        <div class="track-wrap">
+          <div id="ks-marker" class="ks-marker">
+            <span class="ks-tag">KS</span>
+            <span class="ks-line"></span>
+          </div>
+          <input id="sl-beta" type="range" min="0.00" max="1.50" step="0.01" value="0.20" />
+        </div>
+        <span id="val-beta" class="val">0.20</span>
+      </div>
+    </div>
+
+    <div class="side-controls">
+      <label class="inline"><input id="chk-borders" type="checkbox" checked /> Borders</label>
+      <div class="btn-row">
+        <button id="btn-resample" type="button">Resample</button>
+        <button id="btn-save" type="button">Save PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="clip-note">
+    When <em>q</em> + <em>n</em><sup>&minus;&beta;</sup> &gt; 1 the signal strength &lambda; is clipped at 1 &minus; <em>q</em>.
+  </div>
+</div>
+
+<script>
+(function () {
+  var PALETTE = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00"];
+
+  function el(id) { return document.getElementById(id); }
+
+  function hexToRgb(hex) {
+    return [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16)
+    ];
+  }
+
+  function blendRgb(fg, bg, alpha) {
+    return [
+      Math.round(bg[0] + alpha * (fg[0] - bg[0])),
+      Math.round(bg[1] + alpha * (fg[1] - bg[1])),
+      Math.round(bg[2] + alpha * (fg[2] - bg[2]))
+    ];
+  }
+
+  function imul32(a, b) {
+    var ah = (a >>> 16) & 0xffff;
+    var al = a & 0xffff;
+    var bh = (b >>> 16) & 0xffff;
+    var bl = b & 0xffff;
+    return ((al * bl) + (((ah * bl + al * bh) << 16) >>> 0)) | 0;
+  }
+
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = imul32(a ^ (a >>> 15), 1 | a);
+      t = (t + imul32(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function fmtNum(v) {
+    if (v > 0 && v < 0.001) return v.toExponential(2);
+    var s = v.toFixed(4);
+    if (s.indexOf(".") >= 0) {
+      s = s.replace(/0+$/, "").replace(/\.$/, "");
+    }
+    return s;
+  }
+
+  function isParentDark() {
+    try {
+      var pDoc = window.parent.document;
+      var pHtml = pDoc.documentElement;
+      if (pHtml.getAttribute("data-theme") === "dark") return true;
+      if (pHtml.getAttribute("data-theme") === "light") return false;
+      if (pHtml.className && pHtml.className.indexOf("dark") >= 0) return true;
+      if (pDoc.body && pDoc.body.className && pDoc.body.className.indexOf("dark") >= 0) return true;
+      return false;
+    } catch (err) {
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        return true;
+      }
+      return false;
+    }
+  }
+
+  function syncTheme() {
+    if (isParentDark()) {
+      document.body.className = "dark";
+    } else {
+      document.body.className = "";
+    }
+  }
+
+  syncTheme();
+  try {
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () {
+        syncTheme();
+        render();
+      });
+      mo.observe(window.parent.document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme", "class"]
+      });
+    }
+  } catch (err) {}
+
+  var cvTyp = el("cv-typ");
+  var cvSrt = el("cv-srt");
+  var cvZoom = el("cv-zoom");
+  var slN = el("sl-n");
+  var slGamma = el("sl-gamma");
+  var slAlpha = el("sl-alpha");
+  var slBeta = el("sl-beta");
+  var ksMarker = el("ks-marker");
+  var chkBorders = el("chk-borders");
+
+  var offTyp = document.createElement("canvas");
+  var offSrt = document.createElement("canvas");
+
+  var state = {
+    seed: 42,
+    nCached: 0,
+    uEdges: null,
+    uComm: null,
+    perm: null,
+    obsPos: null,
+    z: null,
+    order: null,
+    adj: null,
+    blocks: [],
+    hasTwo: false,
+    mEnd: 0,
+    lastParams: null,
+    lastHeight: 0
+  };
+
+  function ensureCache(n) {
+    if (state.nCached === n) return;
+    var rng = mulberry32(state.seed);
+    var numPairs = (n * (n - 1)) / 2;
+    var uEdges = new Float64Array(numPairs);
+    var i;
+    for (i = 0; i < numPairs; i++) uEdges[i] = rng();
+    var uComm = new Float64Array(n);
+    for (i = 0; i < n; i++) uComm[i] = rng();
+    var perm = new Int32Array(n);
+    for (i = 0; i < n; i++) perm[i] = i;
+    for (i = n - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var tmp = perm[i];
+      perm[i] = perm[j];
+      perm[j] = tmp;
+    }
+    var obsPos = new Int32Array(n);
+    for (i = 0; i < n; i++) obsPos[perm[i]] = i;
+
+    state.nCached = n;
+    state.uEdges = uEdges;
+    state.uComm = uComm;
+    state.perm = perm;
+    state.obsPos = obsPos;
+    state.adj = new Uint8Array(n * n);
+    offTyp.width = n;
+    offTyp.height = n;
+    offSrt.width = n;
+    offSrt.height = n;
+  }
+
+  function computeParams() {
+    var n = parseInt(slN.value, 10);
+    var gamma = parseFloat(slGamma.value);
+    var alpha = parseFloat(slAlpha.value);
+    var beta = parseFloat(slBeta.value);
+
+    var K = Math.abs(gamma) < 1e-12
+      ? 1
+      : Math.min(n, Math.max(1, Math.round(Math.pow(n, gamma))));
+
+    var qEff = Math.pow(n, -1 / alpha);
+    var lamRaw = Math.pow(n, -beta);
+    var pRaw = qEff + lamRaw;
+    var betaMin = qEff < 1 ? -Math.log(1 - qEff) / Math.log(n) : Infinity;
+
+    var clipped = pRaw > 1;
+    var pEff = clipped ? 1 : pRaw;
+    var lamEff = clipped ? Math.max(0, 1 - qEff) : lamRaw;
+    var betaKs = K === 1 ? null : Math.min(0.5 - gamma + 0.5 / alpha, 1 - gamma);
+
+    return {
+      n: n,
+      gamma: gamma,
+      alpha: alpha,
+      beta: beta,
+      K: K,
+      qEff: qEff,
+      lamRaw: lamRaw,
+      pRaw: pRaw,
+      lamEff: lamEff,
+      pEff: pEff,
+      betaMin: betaMin,
+      clipped: clipped,
+      betaKs: betaKs
+    };
+  }
+
+  function drawSortedDecorations(ctx, scale, blocks, K, hasTwo, mEnd, n, showBorders, isDark) {
+    if (showBorders && K > 1 && K <= 30) {
+      ctx.lineWidth = K <= 8 ? 1.15 : 0.7;
+      for (var b = 0; b < blocks.length; b++) {
+        var blk = blocks[b];
+        ctx.strokeStyle = PALETTE[blk.cId];
+        ctx.strokeRect(
+          blk.s * scale,
+          blk.s * scale,
+          (blk.e - blk.s) * scale,
+          (blk.e - blk.s) * scale
+        );
+      }
+    }
+    if (hasTwo && mEnd < n) {
+      ctx.save();
+      ctx.strokeStyle = isDark ? "#f8fafc" : "#0f172a";
+      ctx.lineWidth = 1.3;
+      if (ctx.setLineDash) ctx.setLineDash([4, 3]);
+      ctx.strokeRect(0.6, 0.6, mEnd * scale, mEnd * scale);
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  function drawZoomDecorations(ctx, scale, blocks, hasTwo, showBorders, isDark) {
+    if (!hasTwo) return;
+    var split = blocks[0].e * scale;
+    var mPx = blocks[1].e * scale;
+    ctx.strokeStyle = isDark ? "#475569" : "#cbd5e1";
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(split, 0);
+    ctx.lineTo(split, mPx);
+    ctx.moveTo(0, split);
+    ctx.lineTo(mPx, split);
+    ctx.stroke();
+
+    if (showBorders) {
+      ctx.lineWidth = 1.5;
+      for (var b = 0; b < 2; b++) {
+        var blk = blocks[b];
+        ctx.strokeStyle = PALETTE[blk.cId];
+        ctx.strokeRect(
+          blk.s * scale,
+          blk.s * scale,
+          (blk.e - blk.s) * scale,
+          (blk.e - blk.s) * scale
+        );
+      }
+    }
+  }
+
+  function notifyHeight() {
+    var wrap = el("wrap");
+    if (!wrap) return;
+    var h = Math.ceil(wrap.getBoundingClientRect().height + 26);
+    if (Math.abs(h - state.lastHeight) > 2) {
+      state.lastHeight = h;
+      try {
+        window.parent.postMessage({ type: "sbm-explorer-height", height: h }, "*");
+      } catch (err) {}
+    }
+  }
+
+  function render() {
+    var p = computeParams();
+    state.lastParams = p;
+
+    el("val-n").textContent = String(p.n);
+    el("val-gamma").textContent = p.gamma.toFixed(2);
+    el("val-alpha").textContent = p.alpha.toFixed(2);
+    el("val-beta").textContent = p.beta.toFixed(2);
+
+    var bMin = parseFloat(slBeta.min);
+    var bMax = parseFloat(slBeta.max);
+    if (p.betaKs === null || p.betaKs < bMin || p.betaKs > bMax) {
+      ksMarker.style.display = "none";
+    } else {
+      var frac = (p.betaKs - bMin) / (bMax - bMin);
+      ksMarker.style.left = "calc(7px + (100% - 14px) * " + frac.toFixed(6) + ")";
+      ksMarker.style.display = "block";
+    }
+
+    ensureCache(p.n);
+    var n = p.n;
+    var K = p.K;
+    var isDark = document.body.className === "dark";
+    var bgRgb = isDark ? [17, 19, 24] : [255, 255, 255];
+
+    var palRgb = [];
+    var washRgb = [];
+    var edgeRgb = [];
+    var c;
+    for (c = 0; c < PALETTE.length; c++) {
+      var rgb = hexToRgb(PALETTE[c]);
+      palRgb.push(rgb);
+      washRgb.push(blendRgb(rgb, bgRgb, isDark ? 0.22 : 0.14));
+      edgeRgb.push(blendRgb(rgb, bgRgb, 0.95));
+    }
+    var noiseRgb = blendRgb(isDark ? [148, 163, 184] : [71, 85, 105], bgRgb, isDark ? 0.45 : 0.55);
+    var obsRgb = blendRgb(isDark ? [226, 232, 240] : [30, 41, 59], bgRgb, 0.92);
+
+    var z = new Int32Array(n);
+    var counts = new Int32Array(K);
+    var i, j, k;
+    for (i = 0; i < n; i++) {
+      var comm = Math.min(Math.floor(state.uComm[i] * K), K - 1);
+      z[i] = comm;
+      counts[comm]++;
+    }
+
+    var offsets = new Int32Array(K);
+    var pos = 0;
+    for (k = 0; k < K; k++) {
+      offsets[k] = pos;
+      pos += counts[k];
+    }
+
+    var write = new Int32Array(offsets);
+    var order = new Int32Array(n);
+    var sortPos = new Int32Array(n);
+    for (i = 0; i < n; i++) {
+      var idx = write[z[i]]++;
+      order[idx] = i;
+      sortPos[i] = idx;
+    }
+
+    var blocks = [];
+    var vBlockColor = new Int32Array(n);
+    var bIdx = 0;
+    for (k = 0; k < K; k++) {
+      if (counts[k] === 0) continue;
+      var s = offsets[k];
+      var e = s + counts[k];
+      var cId = bIdx % PALETTE.length;
+      blocks.push({ k: k, s: s, e: e, cId: cId });
+      for (i = s; i < e; i++) vBlockColor[i] = cId;
+      bIdx++;
+    }
+
+    var hasTwo = blocks.length >= 2;
+    var mEnd = hasTwo ? blocks[1].e : blocks[0].e;
+    state.z = z;
+    state.order = order;
+    state.blocks = blocks;
+    state.hasTwo = hasTwo;
+    state.mEnd = mEnd;
+
+    var ctxOffTyp = offTyp.getContext("2d");
+    var ctxOffSrt = offSrt.getContext("2d");
+    var imgTyp = ctxOffTyp.createImageData(n, n);
+    var imgSrt = ctxOffSrt.createImageData(n, n);
+    var dTyp = imgTyp.data;
+    var dSrt = imgSrt.data;
+
+    var totalPx = n * n * 4;
+    for (i = 0; i < totalPx; i += 4) {
+      dTyp[i] = bgRgb[0]; dTyp[i + 1] = bgRgb[1]; dTyp[i + 2] = bgRgb[2]; dTyp[i + 3] = 255;
+      dSrt[i] = bgRgb[0]; dSrt[i + 1] = bgRgb[1]; dSrt[i + 2] = bgRgb[2]; dSrt[i + 3] = 255;
+    }
+
+    for (var b = 0; b < blocks.length; b++) {
+      var blk = blocks[b];
+      var w = washRgb[blk.cId];
+      for (i = blk.s; i < blk.e; i++) {
+        for (j = blk.s; j < blk.e; j++) {
+          if (i === j) continue;
+          var pW = (i * n + j) * 4;
+          dSrt[pW] = w[0]; dSrt[pW + 1] = w[1]; dSrt[pW + 2] = w[2];
+        }
+      }
+    }
+
+    var adj = state.adj;
+    for (i = 0; i < n * n; i++) adj[i] = 0;
+
+    var pair = 0;
+    for (i = 0; i < n; i++) {
+      var zi = z[i];
+      var si = sortPos[i];
+      var oi = state.obsPos[i];
+      var ci = vBlockColor[si];
+      for (j = i + 1; j < n; j++, pair++) {
+        var same = zi === z[j];
+        if (state.uEdges[pair] >= (same ? p.pEff : p.qEff)) continue;
+
+        adj[i * n + j] = 1;
+        adj[j * n + i] = 1;
+
+        var sj = sortPos[j];
+        var oj = state.obsPos[j];
+        var sCol = same ? edgeRgb[ci] : noiseRgb;
+
+        var pS1 = (si * n + sj) * 4;
+        var pS2 = (sj * n + si) * 4;
+        dSrt[pS1] = dSrt[pS2] = sCol[0];
+        dSrt[pS1 + 1] = dSrt[pS2 + 1] = sCol[1];
+        dSrt[pS1 + 2] = dSrt[pS2 + 2] = sCol[2];
+
+        var pT1 = (oi * n + oj) * 4;
+        var pT2 = (oj * n + oi) * 4;
+        dTyp[pT1] = dTyp[pT2] = obsRgb[0];
+        dTyp[pT1 + 1] = dTyp[pT2 + 1] = obsRgb[1];
+        dTyp[pT1 + 2] = dTyp[pT2 + 2] = obsRgb[2];
+      }
+    }
+
+    ctxOffTyp.putImageData(imgTyp, 0, 0);
+    ctxOffSrt.putImageData(imgSrt, 0, 0);
+
+    var dpr = window.devicePixelRatio || 1;
+    var typCss = Math.max(160, Math.floor(cvTyp.clientWidth || 320));
+    var srtCss = Math.max(160, Math.floor(cvSrt.clientWidth || 320));
+    var zoomCss = Math.max(130, Math.floor(cvZoom.clientWidth || 220));
+
+    cvTyp.width = Math.round(typCss * dpr);
+    cvTyp.height = Math.round(typCss * dpr);
+    var ctxT = cvTyp.getContext("2d");
+    ctxT.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctxT.imageSmoothingEnabled = false;
+    ctxT.drawImage(offTyp, 0, 0, typCss, typCss);
+
+    cvSrt.width = Math.round(srtCss * dpr);
+    cvSrt.height = Math.round(srtCss * dpr);
+    var ctxS = cvSrt.getContext("2d");
+    ctxS.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctxS.imageSmoothingEnabled = false;
+    ctxS.drawImage(offSrt, 0, 0, srtCss, srtCss);
+    drawSortedDecorations(ctxS, srtCss / n, blocks, K, hasTwo, mEnd, n, chkBorders.checked, isDark);
+
+    cvZoom.width = Math.round(zoomCss * dpr);
+    cvZoom.height = Math.round(zoomCss * dpr);
+    var ctxZ = cvZoom.getContext("2d");
+    ctxZ.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctxZ.imageSmoothingEnabled = false;
+    ctxZ.drawImage(offSrt, 0, 0, mEnd, mEnd, 0, 0, zoomCss, zoomCss);
+    drawZoomDecorations(ctxZ, zoomCss / mEnd, blocks, hasTwo, chkBorders.checked, isDark);
+
+    el("title-zoom").textContent = hasTwo ? "Zoom (2 comm.)" : "Zoom (1 comm.)";
+
+    var kText = Math.abs(p.gamma) < 1e-12
+      ? "<b>K</b> = " + K
+      : "<b>K</b> = " + K + " (<em>n</em><sup>" + p.gamma.toFixed(2) + "</sup>)";
+    var bksText = p.betaKs === null ? "NA" : p.betaKs.toFixed(2);
+    el("metrics").innerHTML =
+      "<span><b>n</b> = " + n + "</span>" +
+      "<span>" + kText + "</span>" +
+      "<span><b>q</b> = " + fmtNum(p.qEff) + "</span>" +
+      "<span><b>&lambda;</b> = " + fmtNum(p.lamEff) + "</span>" +
+      "<span><b>&beta;<sub>KS</sub></b> = " + bksText + "</span>";
+
+    var warns = [];
+    if (p.clipped) {
+      warns.push(
+        "q + \u03bb = " + p.pRaw.toFixed(3) +
+        " > 1 (\u03bb clipped to 1 \u2212 q; feasible \u03b2 \u2265 " + p.betaMin.toFixed(3) + ")"
+      );
+    }
+    if (K === n) warns.push("K = n (single-vertex cap)");
+    var warnEl = el("warn");
+    warnEl.textContent = warns.join("  |  ");
+    warnEl.className = warns.length > 0 ? "warn show" : "warn";
+
+    notifyHeight();
+  }
+
+  function bindHover(cv, outId, mode) {
+    cv.addEventListener("mousemove", function (ev) {
+      if (!state.lastParams) return;
+      var rect = cv.getBoundingClientRect();
+      var n = state.lastParams.n;
+      var dim = mode === "zoom" ? state.mEnd : n;
+      var c = Math.max(0, Math.min(dim - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * dim)));
+      var r = Math.max(0, Math.min(dim - 1, Math.floor(((ev.clientY - rect.top) / rect.height) * dim)));
+      var vi = mode === "typ" ? state.perm[r] : state.order[r];
+      var vj = mode === "typ" ? state.perm[c] : state.order[c];
+      var edge = r === c ? "diag (0)" : (state.adj[vi * n + vj] ? "edge = 1" : "edge = 0");
+      el(outId).textContent = mode === "typ"
+        ? "(" + r + ", " + c + ") \u00b7 " + edge
+        : "(" + r + ", " + c + ") \u00b7 z=(" + state.z[vi] + ", " + state.z[vj] + ") \u00b7 " + edge;
+    });
+    cv.addEventListener("mouseleave", function () {
+      el(outId).textContent = "Hover to inspect";
+    });
+  }
+
+  bindHover(cvTyp, "hover-typ", "typ");
+  bindHover(cvSrt, "hover-srt", "srt");
+  bindHover(cvZoom, "hover-zoom", "zoom");
+
+  var sliders = [slN, slGamma, slAlpha, slBeta];
+  for (var sIdx = 0; sIdx < sliders.length; sIdx++) {
+    sliders[sIdx].addEventListener("input", render);
+  }
+  chkBorders.addEventListener("change", render);
+
+  el("btn-resample").addEventListener("click", function () {
+    state.seed = (state.seed + 1) >>> 0;
+    state.nCached = 0;
+    render();
+  });
+
+  el("btn-save").addEventListener("click", function () {
+    if (!state.lastParams) return;
+    var p = state.lastParams;
+    var n = p.n;
+    var mEnd = state.mEnd;
+    var isDark = document.body.className === "dark";
+    var bgHex = isDark ? "#111318" : "#ffffff";
+    var frameCol = isDark ? "#475569" : "#94a3b8";
+    var zoomFrameCol = isDark ? "#cbd5e1" : "#334155";
+
+    var mainSide = Math.max(n, 560);
+    var zoomSide = Math.round(mainSide * 0.66);
+    var pad = 16;
+    var gap = 18;
+    var zoomGap = 24;
+
+    var out = document.createElement("canvas");
+    out.width = pad * 2 + mainSide * 2 + gap + zoomGap + zoomSide;
+    out.height = pad * 2 + mainSide;
+    var ctx = out.getContext("2d");
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.imageSmoothingEnabled = false;
+
+    // Panel 1: Typical
+    ctx.drawImage(offTyp, pad, pad, mainSide, mainSide);
+    ctx.strokeStyle = frameCol;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(pad, pad, mainSide, mainSide);
+
+    // Panel 2: Sorted
+    var xSrt = pad + mainSide + gap;
+    ctx.drawImage(offSrt, xSrt, pad, mainSide, mainSide);
+    ctx.save();
+    ctx.translate(xSrt, pad);
+    drawSortedDecorations(ctx, mainSide / n, state.blocks, p.K, state.hasTwo, mEnd, n, chkBorders.checked, isDark);
+    ctx.restore();
+    ctx.strokeStyle = frameCol;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(xSrt, pad, mainSide, mainSide);
+
+    // Panel 3: Zoom
+    var xZoom = xSrt + mainSide + zoomGap;
+    var yZoom = pad + Math.round((mainSide - zoomSide) / 2);
+    ctx.drawImage(offSrt, 0, 0, mEnd, mEnd, xZoom, yZoom, zoomSide, zoomSide);
+    ctx.save();
+    ctx.translate(xZoom, yZoom);
+    drawZoomDecorations(ctx, zoomSide / mEnd, state.blocks, state.hasTwo, chkBorders.checked, isDark);
+    ctx.restore();
+    ctx.strokeStyle = zoomFrameCol;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(xZoom, yZoom, zoomSide, zoomSide);
+
+    var link = document.createElement("a");
+    link.download = "sbm_n" + n + "_K" + p.K + "_a" + p.alpha.toFixed(2) + "_b" + p.beta.toFixed(2) + ".png";
+    link.href = out.toDataURL("image/png");
+    link.click();
+  });
+
+  window.addEventListener("resize", render);
+  render();
+})();
+</script>
+</body>
+</html>
